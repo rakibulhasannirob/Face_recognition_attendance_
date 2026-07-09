@@ -1,0 +1,13 @@
+train: ../train/images
+val: ../valid/images
+test: ../test/images
+
+nc: 1
+names: ['ducks']
+
+roboflow:
+  workspace: duckstec
+  project: ducks_tec_detection
+  version: 3
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/duckstec/ducks_tec_detection/dataset/3
