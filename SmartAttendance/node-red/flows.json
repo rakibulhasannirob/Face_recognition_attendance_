@@ -1,0 +1,116 @@
+[
+  {
+    "id": "tab_attendance",
+    "type": "tab",
+    "label": "Smart Attendance Dashboard",
+    "disabled": false,
+    "info": "Dashboard for the Smart Face Recognition Attendance System. Import this file via Menu > Import in the Node-RED editor. Requires node-red-dashboard (install from the Manage Palette screen) and a running Mosquitto broker."
+  },
+  {
+    "id": "grp_status",
+    "type": "ui_group",
+    "name": "System Status",
+    "tab": "ui_tab_attendance",
+    "order": 1,
+    "disp": true,
+    "width": 6,
+    "collapse": false
+  },
+  {
+    "id": "grp_stats",
+    "type": "ui_group",
+    "name": "Today's Attendance",
+    "tab": "ui_tab_attendance",
+    "order": 2,
+    "disp": true,
+    "width": 6,
+    "collapse": false
+  },
+  {
+    "id": "grp_last",
+    "type": "ui_group",
+    "name": "Last Recognized Student",
+    "tab": "ui_tab_attendance",
+    "order": 3,
+    "disp": true,
+    "width": 6,
+    "collapse": false
+  },
+  {
+    "id": "grp_controls",
+    "type": "ui_group",
+    "name": "Controls",
+    "tab": "ui_tab_attendance",
+    "order": 4,
+    "disp": true,
+    "width": 6,
+    "collapse": false
+  },
+  {
+    "id": "grp_history",
+    "type": "ui_group",
+    "name": "Attendance History",
+    "tab": "ui_tab_attendance",
+    "order": 5,
+    "disp": true,
+    "width": 12,
+    "collapse": false
+  },
+  {
+    "id": "ui_tab_attendance",
+    "type": "ui_tab",
+    "name": "Attendance",
+    "icon": "dashboard",
+    "order": 1,
+    "disabled": false,
+    "hidden": false
+  },
+
+  {
+    "id": "mqtt_broker_cfg",
+    "type": "mqtt-broker",
+    "name": "Local Mosquitto",
+    "broker": "localhost",
+    "port": "1883",
+    "clientid": "node-red-attendance",
+    "usetls": false,
+    "keepalive": "60",
+    "cleansession": true
+  },
+
+  { "id": "mqtt_in_status", "type": "mqtt in", "z": "tab_attendance", "name": "attendance/status", "topic": "attendance/status", "qos": "0", "datatype": "auto", "broker": "mqtt_broker_cfg", "x": 140, "y": 80, "wires": [["ui_text_status"]] },
+  { "id": "mqtt_in_student", "type": "mqtt in", "z": "tab_attendance", "name": "attendance/student", "topic": "attendance/student", "qos": "0", "datatype": "json", "broker": "mqtt_broker_cfg", "x": 140, "y": 220, "wires": [["fn_last_student"]] },
+  { "id": "mqtt_in_unknown", "type": "mqtt in", "z": "tab_attendance", "name": "attendance/unknown", "topic": "attendance/unknown", "qos": "0", "datatype": "auto", "broker": "mqtt_broker_cfg", "x": 140, "y": 300, "wires": [["ui_text_unknown"]] },
+  { "id": "mqtt_in_stats", "type": "mqtt in", "z": "tab_attendance", "name": "attendance/stats", "topic": "attendance/stats", "qos": "0", "datatype": "json", "broker": "mqtt_broker_cfg", "x": 140, "y": 400, "wires": [["fn_stats"]] },
+
+  { "id": "fn_last_student", "type": "function", "z": "tab_attendance", "name": "extract student fields + append history",
+    "func": "var d = msg.payload || {};\nvar out = {};\nout.id = d.student_id || '-';\nout.name = d.name || '-';\nout.time = d.time || '-';\nout.event = d.event || 'unknown';\n\n// keep a rolling history in flow context for the table\nvar history = flow.get('attendance_history') || [];\nif (d.event === 'recorded' || d.event === 'already_recorded') {\n    history.unshift({ id: out.id, name: out.name, time: out.time, event: out.event });\n    history = history.slice(0, 20);\n    flow.set('attendance_history', history);\n}\n\nmsg.payload = out;\nreturn [msg, { payload: history }];",
+    "outputs": 2, "x": 380, "y": 220, "wires": [["ui_text_last_id_name_time", "ui_text_banner"], ["ui_table_history"]]
+  },
+
+  { "id": "fn_stats", "type": "function", "z": "tab_attendance", "name": "map stats", "func": "var s = msg.payload || {};\nreturn [\n  { payload: s.total || 0 },\n  { payload: s.present || 0 },\n  { payload: s.absent || 0 },\n  { payload: s.percentage || 0 }\n];", "outputs": 4, "x": 380, "y": 400,
+    "wires": [["ui_text_total"], ["ui_text_present"], ["ui_text_absent"], ["ui_gauge_percentage"]]
+  },
+
+  { "id": "ui_text_status", "type": "ui_text", "z": "tab_attendance", "group": "grp_status", "order": 1, "width": 0, "height": 0, "name": "System status", "label": "Status", "format": "{{msg.payload}}", "layout": "row-spread", "x": 400, "y": 80, "wires": [] },
+  { "id": "ui_text_unknown", "type": "ui_text", "z": "tab_attendance", "group": "grp_status", "order": 2, "width": 0, "height": 0, "name": "Unknown alert", "label": "Unknown", "format": "{{msg.payload}}", "layout": "row-spread", "x": 400, "y": 300, "wires": [] },
+
+  { "id": "ui_text_total", "type": "ui_text", "z": "tab_attendance", "group": "grp_stats", "order": 1, "width": 0, "height": 0, "name": "Total students", "label": "Total Students", "format": "{{msg.payload}}", "layout": "row-spread", "x": 620, "y": 360, "wires": [] },
+  { "id": "ui_text_present", "type": "ui_text", "z": "tab_attendance", "group": "grp_stats", "order": 2, "width": 0, "height": 0, "name": "Present", "label": "Present", "format": "{{msg.payload}}", "layout": "row-spread", "x": 620, "y": 400, "wires": [] },
+  { "id": "ui_text_absent", "type": "ui_text", "z": "tab_attendance", "group": "grp_stats", "order": 3, "width": 0, "height": 0, "name": "Absent", "label": "Absent", "format": "{{msg.payload}}", "layout": "row-spread", "x": 620, "y": 440, "wires": [] },
+  { "id": "ui_gauge_percentage", "type": "ui_gauge", "z": "tab_attendance", "name": "Attendance %", "group": "grp_stats", "order": 4, "width": 0, "height": 0, "gtype": "gage", "title": "Attendance %", "label": "%", "format": "{{value}}", "min": 0, "max": 100, "colors": ["#e74c3c", "#f1c40f", "#2ecc71"], "x": 620, "y": 480, "wires": [] },
+
+  { "id": "ui_text_last_id_name_time", "type": "ui_text", "z": "tab_attendance", "group": "grp_last", "order": 1, "width": 0, "height": 0, "name": "Last recognized", "label": "Last Recognized", "format": "{{msg.payload.id}} - {{msg.payload.name}} @ {{msg.payload.time}}", "layout": "row-spread", "x": 660, "y": 200, "wires": [] },
+  { "id": "ui_text_banner", "type": "ui_text", "z": "tab_attendance", "group": "grp_last", "order": 2, "width": 0, "height": 0, "name": "Recognition event", "label": "Event", "format": "{{msg.payload.event}}", "layout": "row-spread", "x": 660, "y": 240, "wires": [] },
+
+  { "id": "ui_table_history", "type": "ui_template", "z": "tab_attendance", "group": "grp_history", "name": "Recent attendance records", "order": 1, "width": 0, "height": 0,
+    "format": "<table style=\"width:100%; color:white; border-collapse:collapse;\">\n  <tr style=\"text-align:left; border-bottom:1px solid #555;\">\n    <th>Student ID</th><th>Name</th><th>Time</th><th>Status</th>\n  </tr>\n  <tr ng-repeat=\"row in msg.payload\" style=\"border-bottom:1px solid #333;\">\n    <td>{{row.id}}</td>\n    <td>{{row.name}}</td>\n    <td>{{row.time}}</td>\n    <td>{{row.event === 'recorded' ? 'Recorded' : 'Already Recorded'}}</td>\n  </tr>\n</table>",
+    "storeOutMessages": true, "fwdInMessages": true, "resendOnRefresh": true, "templateScope": "local", "x": 660, "y": 260, "wires": [[]]
+  },
+
+  { "id": "ui_button_start", "type": "ui_button", "z": "tab_attendance", "name": "Start Attendance", "group": "grp_controls", "order": 1, "width": 0, "height": 0, "label": "Start Attendance", "color": "", "bgcolor": "#2ecc71", "payload": "start", "payloadType": "str", "topic": "attendance/control", "x": 140, "y": 520, "wires": [["mqtt_out_control"]] },
+  { "id": "ui_button_stop", "type": "ui_button", "z": "tab_attendance", "name": "Stop Attendance", "group": "grp_controls", "order": 2, "width": 0, "height": 0, "label": "Stop Attendance", "color": "", "bgcolor": "#e74c3c", "payload": "stop", "payloadType": "str", "topic": "attendance/control", "x": 140, "y": 560, "wires": [["mqtt_out_control"]] },
+  { "id": "ui_button_refresh", "type": "ui_button", "z": "tab_attendance", "name": "Refresh Records", "group": "grp_controls", "order": 3, "width": 0, "height": 0, "label": "Refresh Records", "color": "", "bgcolor": "#3498db", "payload": "refresh", "payloadType": "str", "topic": "attendance/control", "x": 140, "y": 600, "wires": [["mqtt_out_control"]] },
+
+  { "id": "mqtt_out_control", "type": "mqtt out", "z": "tab_attendance", "name": "attendance/control", "topic": "attendance/control", "qos": "0", "retain": "false", "broker": "mqtt_broker_cfg", "x": 400, "y": 560, "wires": [] }
+]

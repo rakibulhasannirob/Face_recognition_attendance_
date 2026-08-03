@@ -1,0 +1,8 @@
+pandas
+opencv-python
+numpy<2
+face_recognition
+dlib
+Pillow
+pillow-heif
+paho-mqtt
